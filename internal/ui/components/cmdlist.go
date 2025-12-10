@@ -74,3 +74,8 @@ func (m *CmdListModel) SelectedCommand() *domain.Command {
 func (m *CmdListModel) SetSize(width, height int) {
 	m.List.SetSize(width, height)
 }
+
+// IsFiltering returns true if the list is in filtering/search mode
+func (m *CmdListModel) IsFiltering() bool {
+	return m.List.FilterState() == list.Filtering
+}

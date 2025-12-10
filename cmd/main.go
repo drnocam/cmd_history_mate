@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"log"
 	"os"
@@ -14,6 +15,10 @@ import (
 )
 
 func main() {
+	// Parse flags
+	resetDB := flag.Bool("reset", false, "Veritabanını sıfırla ve seed verilerini yeniden yükle")
+	flag.Parse()
+
 	// Initialize DB
 	db, err := repository.NewDB("")
 	if err != nil {
@@ -26,10 +31,22 @@ func main() {
 		log.Fatalf("Failed to migrate DB: %v", err)
 	}
 
-	// Seed
 	ctx := context.Background()
-	if err := repository.Seed(ctx, db); err != nil {
-		log.Printf("Warning: Failed to seed DB: %v", err)
+
+	// Handle --reset flag
+	if *resetDB {
+		if err := repository.ResetDatabase(ctx, db); err != nil {
+			log.Fatalf("Failed to reset DB: %v", err)
+		}
+		if err := repository.SeedForce(ctx, db); err != nil {
+			log.Fatalf("Failed to seed DB: %v", err)
+		}
+		fmt.Println("Database reset and seed data reloaded.")
+	} else {
+		// Normal seed (only if empty)
+		if err := repository.Seed(ctx, db); err != nil {
+			log.Printf("Warning: Failed to seed DB: %v", err)
+		}
 	}
 
 	// Initialize Repositories

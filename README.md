@@ -16,6 +16,10 @@
 - **🚀 Interactive Execution**: Run commands directly from the TUI and view output in a dedicated pane.
 - **💾 Persistent Storage**: Your commands and history are safely stored locally using SQLite.
 - **🎨 Modern TUI**: A beautiful, responsive terminal interface powered by Bubble Tea and Lipgloss.
+- **📁 Directory Picker**: Press **Ctrl+T** during command editing to browse and insert file/directory paths.
+- **🔍 Smart Search**: Search mode doesn't interfere with keyboard shortcuts (a/e/s/q).
+- **📦 100+ Linux Commands**: Pre-loaded seed data with common Linux commands and descriptions.
+- **🔄 Database Reset**: Use `--reset` flag to clear and reseed the database.
 
 ## 🛠️ Tech Stack
 
@@ -73,6 +77,11 @@ graph TD
    ./cmd-history-mate
    ```
 
+4. Reset database and reload seed data:
+   ```bash
+   ./cmd-history-mate --reset
+   ```
+
 ## 🎮 Usage
 
 The interface is divided into three main panes: **File Tree** (Left), **Command List** (Top Right), and **Output** (Bottom Right).
@@ -97,10 +106,17 @@ The interface is divided into three main panes: **File Tree** (Left), **Command 
 - **a**: Add new command
 - **e**: Edit selected command
 - **s**: Save last executed command
-- **/**: Search commands
+- **/**: Search commands (shortcuts disabled during search)
 
 #### Output Pane
 - **Up / Down**: Scroll output
+
+#### Directory Picker (Ctrl+T in Execute Dialog)
+- **h / Left**: Go to parent directory
+- **l / Right / Enter**: Enter directory or select file
+- **j / k**: Navigate up/down
+- **Tab**: Select current path
+- **Esc**: Cancel
 
 ## 📸 Screenshots
 

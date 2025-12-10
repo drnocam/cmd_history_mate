@@ -48,6 +48,9 @@ type Model struct {
 	execCmd         *domain.Command
 	lastExecutedCmd string
 
+	// Directory Picker
+	dirPicker components.DirPickerModel
+
 	// State
 	showHelp bool
 
@@ -72,6 +75,7 @@ func NewModel(ctx context.Context, cmdSvc *usecase.CommandService, catSvc *useca
 		form:       components.NewFormModel(),
 		outputView: viewport.New(0, 0),
 		execInput:  ti,
+		dirPicker:  components.NewDirPickerModel(),
 	}
 
 	// Load initial commands
@@ -114,6 +118,26 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(cmds...)
 	}
 
+	// Handle Directory Picker (overlay on top of exec confirm)
+	if m.dirPicker.Active {
+		var pickerCmd tea.Cmd
+		m.dirPicker, pickerCmd = m.dirPicker.Update(msg)
+
+		// If picker closed with selection, insert path into execInput
+		if !m.dirPicker.Active && m.dirPicker.Selected != "" {
+			// Get current value and cursor position
+			currentVal := m.execInput.Value()
+			cursorPos := m.execInput.Position()
+
+			// Insert path at cursor position
+			newVal := currentVal[:cursorPos] + m.dirPicker.Selected + currentVal[cursorPos:]
+			m.execInput.SetValue(newVal)
+			m.execInput.SetCursor(cursorPos + len(m.dirPicker.Selected))
+			m.dirPicker.Selected = "" // Reset selection
+		}
+		return m, pickerCmd
+	}
+
 	// Handle Execution Confirmation
 	if m.showExecConfirm {
 		switch msg := msg.(type) {
@@ -128,6 +152,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case "esc":
 				m.showExecConfirm = false
 				m.execInput.Blur()
+				return m, nil
+			case "ctrl+t":
+				// Open directory picker at current directory
+				m.dirPicker.SetSize(50, 15)
+				m.dirPicker.OpenCurrentDir()
 				return m, nil
 			}
 		}
@@ -146,15 +175,25 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 
+		// Check if cmdList is in filtering mode - don't intercept keys then
+		isFiltering := m.activePane == paneCmdList && m.cmdList.IsFiltering()
+
 		switch msg.String() {
-		case "ctrl+c", "q":
+		case "ctrl+c":
 			return m, tea.Quit
+		case "q":
+			// Only quit if not filtering
+			if !isFiltering {
+				return m, tea.Quit
+			}
 		case "tab":
-			m.cycleFocus()
+			if !isFiltering {
+				m.cycleFocus()
+			}
 		case "enter":
 			if m.activePane == paneFileTree {
 				m.fileTree.EnterDirectory()
-			} else if m.activePane == paneCmdList {
+			} else if m.activePane == paneCmdList && !isFiltering {
 				cmd := m.cmdList.SelectedCommand()
 				if cmd != nil {
 					// Pre-fill and show confirmation
@@ -166,13 +205,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 		case "a":
-			if m.activePane == paneCmdList {
+			if m.activePane == paneCmdList && !isFiltering {
 				m.form.Active = true
 				m.form.Reset()
 				return m, nil
 			}
 		case "e":
-			if m.activePane == paneCmdList {
+			if m.activePane == paneCmdList && !isFiltering {
 				cmd := m.cmdList.SelectedCommand()
 				if cmd != nil {
 					m.form.Active = true
@@ -181,7 +220,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 		case "s":
-			if m.activePane == paneCmdList && m.lastExecutedCmd != "" {
+			if m.activePane == paneCmdList && !isFiltering && m.lastExecutedCmd != "" {
 				m.form.Active = true
 				m.form.Reset()
 				// Pre-fill with last executed command
@@ -189,7 +228,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 		case "?":
-			m.showHelp = !m.showHelp
+			if !isFiltering {
+				m.showHelp = !m.showHelp
+			}
 		}
 
 	case tea.WindowSizeMsg:
@@ -324,6 +365,11 @@ func (m Model) View() string {
 
 	// Overlay Execution Confirmation
 	if m.showExecConfirm {
+		// If directory picker is active, show it on top
+		if m.dirPicker.Active {
+			return placeOverlay(m.width, m.height, m.dirPicker.View(), mainView)
+		}
+
 		confirmView := lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
 			Padding(1, 2).
@@ -333,7 +379,7 @@ func (m Model) View() string {
 				"",
 				m.execInput.View(),
 				"",
-				"(Enter: Run | Esc: Cancel)",
+				"Enter: Çalıştır | Esc: İptal | Ctrl+T: Dizin Seç",
 			))
 		return placeOverlay(m.width, m.height, confirmView, mainView)
 	}
